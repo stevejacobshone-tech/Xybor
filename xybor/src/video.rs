@@ -79,12 +79,73 @@ unsafe extern "system" {
     fn MonitorFromWindow(hwnd: Hwnd, flags: u32) -> Hmonitor;
     fn GetMonitorInfoW(monitor: Hmonitor, info: *mut MonitorInfo) -> i32;
     fn ShowWindow(hwnd: Hwnd, command: i32) -> i32;
+    fn SetWindowRgn(hwnd: Hwnd, region: *mut c_void, redraw: i32) -> i32;
+}
+
+#[link(name = "gdi32")]
+unsafe extern "system" {
+    fn CreateRoundRectRgn(left: i32, top: i32, right: i32, bottom: i32, ellipse_w: i32, ellipse_h: i32) -> *mut c_void;
+    fn DeleteObject(object: *mut c_void) -> i32;
 }
 
 const SW_HIDE: i32 = 0;
 
 /// The documented picture-in-picture window currently controlled by the island.
 static TRACKED: Mutex<Option<isize>> = Mutex::new(None);
+
+/// Geometry of the browser chrome inside Chromium's Document PiP window so we
+/// can clip it out and show only our rounded island surface.
+#[derive(Clone, Copy)]
+struct Metrics {
+    border: i32,
+    chrome_top: i32,
+    radius: i32,
+    scale: f32,
+}
+
+static METRICS: Mutex<Option<Metrics>> = Mutex::new(None);
+
+fn read_metrics() -> Option<Metrics> {
+    *METRICS.lock().ok()?
+}
+
+fn metrics_from_request(req: &Value, physical_w: i32, physical_h: i32) -> Metrics {
+    let css_w = req.get("outerWidth").and_then(Value::as_f64).unwrap_or(480.0).max(180.0) as f32;
+    let css_h = req.get("outerHeight").and_then(Value::as_f64).unwrap_or(330.0).max(120.0) as f32;
+    let css_iw = req.get("innerWidth").and_then(Value::as_f64).unwrap_or(css_w as f64 - 14.0).max(120.0) as f32;
+    let css_ih = req.get("innerHeight").and_then(Value::as_f64).unwrap_or(css_h as f64 - 90.0).max(60.0) as f32;
+    let scale = if physical_w > 0 && css_w > 0.0 { physical_w as f32 / css_w } else { 1.0 };
+    let border = (((css_w - css_iw).max(0.0)) * 0.5 * scale).round().max(0.0) as i32;
+    let chrome_top = (((css_h - css_ih).max(0.0)) * scale - border as f32).round().max(0.0) as i32;
+    let radius = (18.0 * scale).round().max(8.0) as i32;
+    let _ = physical_h;
+    Metrics { border, chrome_top, radius, scale }
+}
+
+fn apply_region(hwnd: Hwnd, window_w: i32, window_h: i32, m: Metrics) {
+    let left = m.border;
+    let top = m.chrome_top;
+    let right = (window_w - m.border).max(left + 2);
+    let bottom = (window_h - m.border).max(top + 2);
+    let radius = m.radius.min((bottom - top) / 2).max(0);
+    unsafe {
+        let region = CreateRoundRectRgn(left, top, right, bottom, radius * 2, radius * 2);
+        if !region.is_null() && SetWindowRgn(hwnd, region, 1) == 0 {
+            let _ = DeleteObject(region);
+        }
+    }
+}
+
+/// Converts a visible content rectangle (screen coordinates) to the outer
+/// Chromium window rectangle that puts our page exactly there.
+fn window_rect_for_visible(visible: Rect, m: Metrics) -> Rect {
+    Rect {
+        left: visible.left - m.border,
+        top: visible.top - m.chrome_top,
+        right: visible.right + m.border,
+        bottom: visible.bottom + m.border,
+    }
+}
 
 fn tracked_any() -> Option<Hwnd> {
     let raw = (*TRACKED.lock().ok()?)?;
@@ -187,7 +248,7 @@ fn work_area(hwnd: Hwnd) -> Rect {
 }
 
 /// Hides the freshly created Document PiP window until the user leaves the tab.
-fn arm_window() -> Value {
+fn arm_window(req: &Value) -> Value {
     let mut hwnd = find_pip();
     for _ in 0..20 {
         if hwnd.is_some() {
@@ -200,6 +261,15 @@ fn arm_window() -> Value {
         return json!({"ok": false, "error": "mini-player window not found"});
     };
     set_tracked(Some(hwnd));
+    let mut rect = Rect::default();
+    unsafe {
+        let _ = GetWindowRect(hwnd, &mut rect);
+    }
+    let metrics = metrics_from_request(req, rect.width(), rect.height());
+    if let Ok(mut slot) = METRICS.lock() {
+        *slot = Some(metrics);
+    }
+    apply_region(hwnd, rect.width(), rect.height(), metrics);
     unsafe {
         ShowWindow(hwnd, SW_HIDE);
     }
@@ -238,50 +308,57 @@ fn open_window(req: &Value) -> Value {
     unsafe {
         let _ = GetWindowRect(hwnd, &mut initial);
     }
-    let css_w = req.get("outerWidth").and_then(Value::as_f64).unwrap_or(480.0).max(200.0) as f32;
-    let css_h = req.get("outerHeight").and_then(Value::as_f64).unwrap_or(330.0).max(140.0) as f32;
-    let css_inner_h = req.get("innerHeight").and_then(Value::as_f64).unwrap_or(245.0) as f32;
-    let chrome_css = (css_h - css_inner_h).max(30.0);
-    let scale = if initial.width() > 0 { initial.width() as f32 / css_w } else { 1.0 };
-    let header_css = 38.0;
+    let metrics = metrics_from_request(req, initial.width(), initial.height());
+    if let Ok(mut slot) = METRICS.lock() {
+        *slot = Some(metrics);
+    }
+    let scale = metrics.scale.max(0.5);
+    let header = (38.0 * scale).round() as i32;
 
     let area = work_area(hwnd);
     let center_x = overlay_rect()
         .map(|r| (r.left + r.right) / 2)
         .unwrap_or((area.left + area.right) / 2);
-    let top = area.top;
-    let screen_w_css = area.width() as f32 / scale.max(0.5);
+    let screen_w_css = area.width() as f32 / scale;
     let final_w_css = (screen_w_css * 0.42).clamp(360.0, 560.0);
-    let final_h_css = final_w_css * 9.0 / 16.0 + header_css + chrome_css;
     let final_w = (final_w_css * scale).round() as i32;
-    let final_h = (final_h_css * scale).round() as i32;
+    let final_h = ((final_w as f32 * 9.0 / 16.0).round() as i32 + header).max(200);
     let final_x = (center_x - final_w / 2).clamp(area.left, area.right - final_w);
-    let final_y = (top + (64.0 * scale).round() as i32).clamp(area.top, (area.bottom - final_h).max(area.top));
+    let final_y = area.top;
 
-    // Flow out of the closed island: start as a small pill at the top centre.
-    let start_w = ((final_w as f32) * 0.34).round() as i32;
-    let start_h = ((48.0 * scale).round() as i32).max(36);
+    // Flow out of the dynamic island: start as a small rounded pill at the
+    // top centre, then expand downward into the video mini-player.
+    let start_w = ((final_w as f32) * 0.38).round() as i32;
+    let start_h = ((40.0 * scale).round() as i32).max(34);
     let start_x = center_x - start_w / 2;
-    let start_y = top;
+    let start_y = area.top;
 
+    let start_visible = Rect { left: start_x, top: start_y, right: start_x + start_w, bottom: start_y + start_h };
+    let final_visible = Rect { left: final_x, top: final_y, right: final_x + final_w, bottom: final_y + final_h };
+    let wr = window_rect_for_visible(start_visible, metrics);
     unsafe {
-        SetWindowPos(hwnd, HWND_TOPMOST, start_x, start_y, start_w, start_h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowPos(hwnd, HWND_TOPMOST, wr.left, wr.top, wr.width(), wr.height(), SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
-    let frames = 18;
+    apply_region(hwnd, wr.width(), wr.height(), metrics);
+    let frames = 20;
     for i in 1..=frames {
-        if tracked().is_none() {
+        if tracked_any().is_none() {
             break;
         }
         let t = i as f32 / frames as f32;
         let ease = 1.0 - (1.0 - t).powi(3);
         let lerp = |a: i32, b: i32| a + ((b - a) as f32 * ease).round() as i32;
-        let x = lerp(start_x, final_x);
-        let y = lerp(start_y, final_y);
-        let w = lerp(start_w, final_w);
-        let h = lerp(start_h, final_h);
+        let visible = Rect {
+            left: lerp(start_visible.left, final_visible.left),
+            top: lerp(start_visible.top, final_visible.top),
+            right: lerp(start_visible.right, final_visible.right),
+            bottom: lerp(start_visible.bottom, final_visible.bottom),
+        };
+        let wr = window_rect_for_visible(visible, metrics);
         unsafe {
-            SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
+            SetWindowPos(hwnd, HWND_TOPMOST, wr.left, wr.top, wr.width(), wr.height(), SWP_NOACTIVATE);
         }
+        apply_region(hwnd, wr.width(), wr.height(), metrics);
         std::thread::sleep(Duration::from_millis(16));
     }
     json!({"ok": true, "rect": [final_x, final_y, final_w, final_h]})
@@ -330,6 +407,11 @@ fn resize_window() -> Value {
         }
     }
     let area = work_area(hwnd);
+    let metrics = read_metrics().unwrap_or(Metrics { border: 0, chrome_top: 0, radius: 24, scale: 1.0 });
+    let min_w = ((250.0 * metrics.scale).round() as i32 + 2 * metrics.border).max(200);
+    let min_h = ((150.0 * metrics.scale).round() as i32 + metrics.chrome_top + metrics.border).max(140);
+    let max_w = area.width().max(min_w);
+    let max_h = area.height().max(min_h);
     let mut cursor = start_cursor;
     while left_down() {
         if tracked().is_none() {
@@ -337,13 +419,10 @@ fn resize_window() -> Value {
         }
         unsafe {
             if GetCursorPos(&mut cursor) != 0 {
-                let min_w = 300;
-                let min_h = 180;
-                let max_w = (area.width() - start_rect.left.max(area.left)).max(min_w);
-                let max_h = (area.height() - start_rect.top.max(area.top)).max(min_h);
                 let w = (start_rect.width() + (cursor.x - start_cursor.x)).clamp(min_w, max_w);
                 let h = (start_rect.height() + (cursor.y - start_cursor.y)).clamp(min_h, max_h);
                 SetWindowPos(hwnd, HWND_TOPMOST, start_rect.left, start_rect.top, w, h, SWP_NOACTIVATE);
+                apply_region(hwnd, w, h, metrics);
             }
         }
         std::thread::sleep(Duration::from_millis(12));
@@ -354,7 +433,7 @@ fn resize_window() -> Value {
 /// Handles video mini-player API actions; `None` leaves password actions alone.
 pub fn api(action: &str, req: &Value) -> Option<Value> {
     match action {
-        "video_arm" => Some(arm_window()),
+        "video_arm" => Some(arm_window(req)),
         "video_hide" => Some(hide_window()),
         "video_open" => Some(open_window(req)),
         "video_drag" => Some(drag_window()),

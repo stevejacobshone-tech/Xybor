@@ -324,7 +324,12 @@
     }, { once: true });
     // Ask Xybor to hide the freshly created Document PiP window immediately;
     // keep it alive and ready behind the dynamic island until the tab is left.
-    send("video_arm", {});
+    send("video_arm", {
+      outerWidth: win.outerWidth,
+      outerHeight: win.outerHeight,
+      innerWidth: win.innerWidth,
+      innerHeight: win.innerHeight,
+    });
     if (islandPendingLeave) {
       islandPendingLeave = false;
       if (document.visibilityState === "hidden") setTimeout(islandMaybeLeave, 1350);
