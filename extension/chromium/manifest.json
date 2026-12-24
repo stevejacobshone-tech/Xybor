@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Xybor Passwords & Island",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Shows playing videos in the Xybor Island mini-player when you switch tabs or windows.",
   "permissions": [
     "activeTab"

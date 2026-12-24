@@ -117,7 +117,7 @@ fn metrics_from_request(req: &Value, physical_w: i32, physical_h: i32) -> Metric
     let scale = if physical_w > 0 && css_w > 0.0 { physical_w as f32 / css_w } else { 1.0 };
     let border = (((css_w - css_iw).max(0.0)) * 0.5 * scale).round().max(0.0) as i32;
     let chrome_top = (((css_h - css_ih).max(0.0)) * scale - border as f32).round().max(0.0) as i32;
-    let radius = (18.0 * scale).round().max(8.0) as i32;
+    let radius = (24.0 * scale).round().max(8.0) as i32;
     let _ = physical_h;
     Metrics { border, chrome_top, radius, scale }
 }
@@ -313,7 +313,6 @@ fn open_window(req: &Value) -> Value {
         *slot = Some(metrics);
     }
     let scale = metrics.scale.max(0.5);
-    let header = (38.0 * scale).round() as i32;
 
     let area = work_area(hwnd);
     let center_x = overlay_rect()
@@ -322,14 +321,14 @@ fn open_window(req: &Value) -> Value {
     let screen_w_css = area.width() as f32 / scale;
     let final_w_css = (screen_w_css * 0.42).clamp(360.0, 560.0);
     let final_w = (final_w_css * scale).round() as i32;
-    let final_h = ((final_w as f32 * 9.0 / 16.0).round() as i32 + header).max(200);
+    let final_h = (final_w as f32 * 9.0 / 16.0).round().max(180.0) as i32;
     let final_x = (center_x - final_w / 2).clamp(area.left, area.right - final_w);
     let final_y = area.top;
 
-    // Flow out of the dynamic island: start as a small rounded pill at the
-    // top centre, then expand downward into the video mini-player.
-    let start_w = ((final_w as f32) * 0.38).round() as i32;
-    let start_h = ((40.0 * scale).round() as i32).max(34);
+    // Flow out of the dynamic island: start as the slim island pill at the
+    // top centre, then glide open into a clean borderless video panel.
+    let start_w = ((final_w as f32) * 0.34).round() as i32;
+    let start_h = ((34.0 * scale).round() as i32).max(30);
     let start_x = center_x - start_w / 2;
     let start_y = area.top;
 
@@ -340,13 +339,13 @@ fn open_window(req: &Value) -> Value {
         SetWindowPos(hwnd, HWND_TOPMOST, wr.left, wr.top, wr.width(), wr.height(), SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     apply_region(hwnd, wr.width(), wr.height(), metrics);
-    let frames = 20;
+    let frames = 24;
     for i in 1..=frames {
         if tracked_any().is_none() {
             break;
         }
         let t = i as f32 / frames as f32;
-        let ease = 1.0 - (1.0 - t).powi(3);
+        let ease = 1.0 - (1.0 - t).powi(4);
         let lerp = |a: i32, b: i32| a + ((b - a) as f32 * ease).round() as i32;
         let visible = Rect {
             left: lerp(start_visible.left, final_visible.left),
@@ -359,7 +358,7 @@ fn open_window(req: &Value) -> Value {
             SetWindowPos(hwnd, HWND_TOPMOST, wr.left, wr.top, wr.width(), wr.height(), SWP_NOACTIVATE);
         }
         apply_region(hwnd, wr.width(), wr.height(), metrics);
-        std::thread::sleep(Duration::from_millis(16));
+        std::thread::sleep(Duration::from_millis(14));
     }
     json!({"ok": true, "rect": [final_x, final_y, final_w, final_h]})
 }

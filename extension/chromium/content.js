@@ -345,66 +345,49 @@
       :root{color-scheme:dark}
       *{box-sizing:border-box}
       html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050608;font-family:"Segoe UI",system-ui,sans-serif;color:#f4f5f7}
-      #xy-island{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(500px 240px at 50% -10%,#1d2b3a 0%,#0b0c11 58%,#050608 100%);border-radius:18px;overflow:hidden}
-      #xy-bar{height:38px;display:flex;align-items:center;gap:8px;padding:0 8px;background:rgba(6,7,10,.72);border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto;user-select:none}
-      #xy-drag{width:32px;height:26px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(255,255,255,.06);color:#2be4ea;font:700 13px/1 "Segoe UI Symbol","Segoe UI",sans-serif;cursor:grab;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0}
-      #xy-drag:hover{background:rgba(43,228,234,.18);border-color:rgba(43,228,234,.4)}
-      #xy-drag:active{cursor:grabbing;background:rgba(43,228,234,.28)}
-      .xy-pill{width:40px;height:18px;border-radius:9px;background:#020304;border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:flex-end;padding-right:6px;flex:0 0 auto}
-      .xy-dot{width:6px;height:6px;border-radius:50%;background:#2be4ea;box-shadow:0 0 10px #2be4ea}
-      .xy-brand{font-size:12px;font-weight:700;letter-spacing:.2px;color:#f4f5f7;flex:0 0 auto}
-      #xy-title{font-size:11.5px;color:#8f96a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
-      #xy-close{width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:#aab1c0;font-size:14px;cursor:pointer;flex:0 0 auto}
-      #xy-close:hover{background:rgba(255,255,255,.1);color:#fff}
-      #xy-stage{position:relative;flex:1 1 auto;min-height:0;background:#000;display:flex;align-items:center;justify-content:center}
-      #xy-slot{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
-      #xy-controls{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:center;gap:8px;padding:24px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.86));opacity:0;transition:opacity .16s}
-      #xy-island:hover #xy-controls,#xy-controls:focus-within{opacity:1}
-      .xy-btn{width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font:600 11px/1 "Segoe UI",sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
-      .xy-btn:hover{background:rgba(43,228,234,.25);color:#2be4ea}
-      #xy-time,#xy-dur{font:500 10.5px/1 "Segoe UI",sans-serif;color:#dfe3ea;min-width:34px;text-align:center;flex:0 0 auto}
-      #xy-seek{flex:1 1 auto;min-width:30px;accent-color:#2be4ea;cursor:pointer}
-      #xy-cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#8f96a6;font-size:12px;pointer-events:none;opacity:0;transition:opacity .2s}
+      #xy-island{position:fixed;inset:0;background:#050608;overflow:hidden;border-radius:24px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+      #xy-slot{position:absolute;inset:0;background:#000}
+      #xy-slot video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+      #xy-cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .25s}
       #xy-cover.show{opacity:1}
-      #xy-resize{position:absolute;right:6px;bottom:6px;z-index:5;width:20px;height:20px;border:0;border-radius:6px;background:rgba(5,6,8,.72);color:#2be4ea;font:700 12px/1 "Segoe UI Symbol","Segoe UI",sans-serif;cursor:nwse-resize;display:flex;align-items:center;justify-content:center;padding:0;opacity:.7}
-      #xy-resize:hover{opacity:1;background:rgba(43,228,234,.22)}
-      .xy-big{width:48px;height:18px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:#050609;display:flex;align-items:center;justify-content:flex-end;padding-right:6px}
-      .xy-big i{display:block;width:6px;height:6px;border-radius:50%;background:#2be4ea;box-shadow:0 0 10px #2be4ea}
+      #xy-cover::after{content:"";width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.16);border-top-color:#2be4ea;animation:xy-spin .8s linear infinite}
+      @keyframes xy-spin{to{transform:rotate(360deg)}}
+      .xy-fade{position:absolute;z-index:4;opacity:0;transition:opacity .18s ease}
+      #xy-drag{top:8px;left:50%;transform:translateX(-50%);width:46px;height:18px;border:1px solid rgba(255,255,255,.14);border-radius:999px;background:rgba(8,10,14,.58);backdrop-filter:blur(14px);color:#cbd2df;font:700 10px/1 "Segoe UI Symbol","Segoe UI",sans-serif;cursor:grab;display:flex;align-items:center;justify-content:center;padding:0;letter-spacing:1px;opacity:.3}
+      #xy-island:hover #xy-drag{opacity:.9}
+      #xy-drag:hover{background:rgba(43,228,234,.22);color:#2be4ea;border-color:rgba(43,228,234,.45)}
+      #xy-drag:active{cursor:grabbing}
+      #xy-close{top:8px;right:8px;width:24px;height:24px;border:0;border-radius:50%;background:rgba(8,10,14,.52);backdrop-filter:blur(14px);color:#dfe3ea;font:600 12px/1 "Segoe UI",sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;opacity:.3}
+      #xy-island:hover #xy-close{opacity:.9}
+      #xy-close:hover{background:rgba(255,90,90,.28);color:#fff}
+      #xy-controls{left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:24px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.72))}
+      .xy-btn{width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.14);backdrop-filter:blur(12px);color:#fff;font:600 10px/1 "Segoe UI",sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0}
+      .xy-btn:hover{background:rgba(43,228,234,.3);color:#2be4ea}
+      #xy-seek{flex:1 1 auto;min-width:30px;height:3px;accent-color:#2be4ea;cursor:pointer}
+      #xy-resize{right:6px;bottom:6px;width:16px;height:16px;border:0;border-radius:5px;background:rgba(5,6,8,.55);color:#8f96a6;font:700 9px/1 "Segoe UI Symbol","Segoe UI",sans-serif;cursor:nwse-resize;display:flex;align-items:center;justify-content:center;padding:0;opacity:.25}
+      #xy-island:hover #xy-resize{opacity:.75}
+      #xy-resize:hover{background:rgba(43,228,234,.25);color:#2be4ea}
     </style>`;
     doc.body.style.cssText = "";
     doc.body.innerHTML = `<div id="xy-island">
-      <div id="xy-bar">
-        <button id="xy-drag" type="button" title="Drag mini-player" aria-label="Drag mini-player">⠿</button>
-        <span class="xy-pill"><span class="xy-dot"></span></span>
-        <span class="xy-brand">Xybor</span>
-        <span id="xy-title"></span>
-        <button id="xy-close" type="button" title="Close mini-player" aria-label="Close mini-player">✕</button>
+      <div id="xy-slot"></div>
+      <div id="xy-cover"></div>
+      <button id="xy-drag" class="xy-fade" type="button" title="Drag mini-player" aria-label="Drag mini-player">⠿</button>
+      <button id="xy-close" class="xy-fade" type="button" title="Close mini-player" aria-label="Close mini-player">✕</button>
+      <div id="xy-controls" class="xy-fade">
+        <button id="xy-play" class="xy-btn" type="button" title="Play/Pause" aria-label="Pause">❙❙</button>
+        <button id="xy-mute" class="xy-btn" type="button" title="Mute" aria-label="Mute">🔊</button>
+        <input id="xy-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek">
       </div>
-      <div id="xy-stage">
-        <div id="xy-slot"></div>
-        <div id="xy-cover"><span class="xy-big"><i></i></span><span>Loading video…</span></div>
-        <div id="xy-controls">
-          <button id="xy-play" class="xy-btn" type="button" title="Play/Pause" aria-label="Pause">❙❙</button>
-          <button id="xy-mute" class="xy-btn" type="button" title="Mute" aria-label="Mute">🔊</button>
-          <span id="xy-time">0:00</span>
-          <input id="xy-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek">
-          <span id="xy-dur">0:00</span>
-        </div>
-        <button id="xy-resize" type="button" title="Resize mini-player" aria-label="Resize mini-player">◢</button>
-      </div>
+      <button id="xy-resize" class="xy-fade" type="button" title="Resize mini-player" aria-label="Resize mini-player">◢</button>
     </div>`;
 
     const $ = (id) => doc.getElementById(id);
-    const title = (saved.title || "").replace(/\s*[-–—|]\s*(YouTube|Netflix|Disney\+|Prime Video|Hulu|Max|Twitch|Vimeo|Facebook|Instagram).*$/i, "").trim();
-    $("xy-title").textContent = title || location.hostname.replace(/^www\./, "");
-
-    const stage = $("xy-stage");
+    const stage = $("xy-island");
     const slot = $("xy-slot");
     const playBtn = $("xy-play");
     const muteBtn = $("xy-mute");
     const seek = $("xy-seek");
-    const time = $("xy-time");
-    const dur = $("xy-dur");
     const cover = $("xy-cover");
     const closeBtn = $("xy-close");
     const dragBtn = $("xy-drag");
@@ -430,10 +413,8 @@
     const updateTime = () => {
       const d = video.duration;
       const live = !Number.isFinite(d) || d <= 0;
-      dur.textContent = live ? "LIVE" : islandTime(d);
       if (!dragging) {
         const cur = Number.isFinite(video.currentTime) ? video.currentTime : 0;
-        time.textContent = islandTime(cur);
         seek.value = live ? "0" : String(Math.max(0, Math.min(1000, Math.round((cur / d) * 1000))));
         seek.disabled = live;
       }
@@ -466,7 +447,6 @@
     on(seek, "input", () => {
       if (!Number.isFinite(video.duration) || video.duration <= 0) return;
       const t = (Number(seek.value) / 1000) * video.duration;
-      time.textContent = islandTime(t);
       video.currentTime = t;
     });
     on(seek, "change", () => { dragging = false; });
@@ -509,7 +489,6 @@
     updateTime();
     if (!video.paused) cover.classList.remove("show"); else cover.classList.add("show");
   };
-
   const islandShow = async (video) => {
     if (!video || !video.isConnected || islandActive) return false;
     islandRemovePill();
