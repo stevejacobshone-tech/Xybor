@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Xybor Passwords",
+  "version": "1.0.0",
+  "description": "Detects new/changed website passwords and autofills saved logins from the Xybor island vault.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "xybor-passwords@xybor.local",
+      "strict_min_version": "109.0"
+    }
+  },
+  "permissions": [
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:51974/*"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

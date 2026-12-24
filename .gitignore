@@ -1,0 +1,16 @@
+*.log
+*.tmp
+*.bak
+*.toml.docktmp
+setup-error.txt
+.config-backup/
+xybor-branding/
+xybor/target/
+xybor/app/
+xybor/.tmp/
+setup/assets/data/
+dist/
+setup/assets/xybor.exe
+setup/assets/xybor_dock_auto.exe
+setup/assets/setup.res.o
+tools/xybor_dock_auto.exe
