@@ -1,4 +1,4 @@
-﻿# Xybor
+# Xybor
 
 Xybor is a **rebranded, extended fork of [PixelPerch](https://github.com/Rover1218/PixelPerch)** 1.4.0 by Rover1218 (MIT). It keeps PixelPerch's Dynamic-Island-style notch and glass dock for Windows 11, with a new **Xybor** name, a **Panchang** wordmark/logo, and additional features built on top.
 
@@ -51,6 +51,13 @@ links = [
     { name = "ChatGPT", target = "shell:AppsFolder\\OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0!App" },
 ]
 ```
+
+### Streaming video mini-player (`Xybor Passwords & Island` browser extension)
+- Open any HTML5 video on **YouTube, Netflix, Disney+, Prime Video, Twitch, Hulu, Vimeo, or any other streaming site**.
+- Starting playback from a click pops the video into a floating **Xybor Island** mini-player (Chrome/Edge/Brave use Document Picture-in-Picture for the custom island frame; Firefox falls back to native Picture-in-Picture).
+- Drag the mini-player anywhere, resize it from any window edge, pause/seek/mute from its hover controls, or close it with **✕** — closing returns the video to its original page.
+- If the browser blocks automatic PiP, a small **Open Xybor Island** pill appears in the page; you can also click the extension toolbar icon. Closing the island remembers that video until it stops/reloads.
+- Load `%LOCALAPPDATA%\Xybor\Extension\chromium` (or `...\firefox`) as an unpacked extension. After updating, press **Reload** on the extension card in `chrome://extensions` and refresh the streaming tab.
 
 ### Alarms & custom notifications
 Add entries in `config.toml` (or let the assistant add them later):

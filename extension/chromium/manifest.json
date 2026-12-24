@@ -1,14 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "Xybor Passwords",
-  "version": "1.0.0",
-  "description": "Detects new/changed website passwords and autofills saved logins from the Xybor island vault.",
+  "name": "Xybor Passwords & Island",
+  "version": "1.1.0",
+  "description": "Autofills Xybor passwords and pops streaming videos into the floating Xybor Island mini-player.",
   "permissions": [
     "activeTab"
   ],
   "host_permissions": [
     "http://127.0.0.1:51974/*"
   ],
+  "action": {
+    "default_title": "Open Xybor Island mini-player"
+  },
   "background": {
     "service_worker": "background.js"
   },
