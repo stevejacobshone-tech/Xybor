@@ -269,6 +269,10 @@ fn handle_api(mut stream: TcpStream) {
             };
             let action = req.get("action").and_then(|a| a.as_str()).unwrap_or("");
             let origin = req.get("origin").and_then(|o| o.as_str()).unwrap_or("");
+            // Xybor Island video mini-player window actions (browser extension).
+            if let Some(reply) = crate::video::api(action, &req) {
+                return http_json(&mut stream, "200 OK", &reply);
+            }
             // Browser prompts are shown as small Xybor popups, not in the page.
             match action {
                 "request_fill" => {

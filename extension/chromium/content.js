@@ -157,18 +157,23 @@
   }, true);
 
   // ---- Xybor Island video mini-player ---------------------------------------
-  // Pops any HTML5 video (YouTube, Netflix, Disney+, Prime Video, Twitch, etc.)
-  // into a floating Xybor-themed Document Picture-in-Picture window. Closing it
-  // puts the video back where it came from. Firefox falls back to native PiP.
+  // Any HTML5 video (YouTube, Netflix, Disney+, Prime Video, Twitch, etc.) can
+  // flow out of the Xybor Island when the user leaves its tab/window. A hidden
+  // Document Picture-in-Picture window is armed on the first play gesture, so
+  // switching away can activate it without needing a second user gesture.
   const islandDocPiP = (() => {
     try { return globalThis.documentPictureInPicture || null; } catch { return null; }
   })();
   let islandWindow = null;
+  let islandArmed = false;
+  let islandActive = false;
+  let islandOpening = false;
   let islandVideo = null;
   let islandSaved = null;
-  let islandDismissed = null;
+  let islandClosedByUser = false;
+  let islandSuppressUntil = 0;
+  let islandPendingLeave = false;
   let islandPill = null;
-  let islandOpening = false;
   let islandListeners = [];
 
   const islandPick = (playingOnly) => {
@@ -221,8 +226,9 @@
       ev.stopPropagation();
       const v = host._xyborVideo && host._xyborVideo.isConnected ? host._xyborVideo : islandPick(true) || islandPick(false);
       if (v) {
-        islandDismissed = null;
-        islandOpen(v);
+        islandClosedByUser = false;
+        islandSuppressUntil = 0;
+        islandShow(v);
       }
     });
     document.documentElement.appendChild(host);
@@ -244,10 +250,10 @@
     islandListeners = [];
   };
 
-  const islandRestore = () => {
+  const islandRestoreVideo = () => {
     const video = islandVideo;
     const saved = islandSaved;
-    islandWindow = null;
+    islandActive = false;
     islandVideo = null;
     islandSaved = null;
     islandCleanup();
@@ -269,16 +275,76 @@
     } catch {}
   };
 
+  const islandHideWindow = () => {
+    if (islandWindow) send("video_hide", {});
+  };
+
+  const islandDismiss = () => {
+    islandClosedByUser = true;
+    islandSuppressUntil = Date.now() + 4000;
+    islandRestoreVideo();
+    islandHideWindow();
+  };
+
+  const islandArm = async () => {
+    if (islandWindow || islandOpening || !islandDocPiP) return islandWindow;
+    islandOpening = true;
+    islandSuppressUntil = Date.now() + 1200;
+    let win = null;
+    try {
+      win = await islandDocPiP.requestWindow({ width: 480, height: 300 });
+    } catch {
+      islandOpening = false;
+      return null;
+    }
+    if (!win || !win.document || !win.document.body) {
+      islandOpening = false;
+      try { win?.close(); } catch {}
+      return null;
+    }
+    islandWindow = win;
+    islandArmed = true;
+    islandOpening = false;
+    try {
+      win.document.title = "Xybor Island";
+      win.document.body.style.cssText = "margin:0;background:#050608;overflow:hidden;color:#f4f5f7;font-family:Segoe UI,system-ui,sans-serif";
+      win.document.body.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;gap:8px"><span style="width:34px;height:15px;border-radius:8px;background:#020304;border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:flex-end;padding-right:5px"><span style="width:5px;height:5px;border-radius:50%;background:#2be4ea;box-shadow:0 0 8px #2be4ea"></span></span><span style="font-size:12px;color:#8f96a6">Xybor</span></div>`;
+    } catch {}
+    win.addEventListener("pagehide", () => {
+      if (islandActive) {
+        islandSuppressUntil = Date.now() + 1200;
+        islandRestoreVideo();
+      }
+      islandWindow = null;
+      islandArmed = false;
+      islandActive = false;
+      islandOpening = false;
+      islandRemovePill();
+      send("video_close", {});
+    }, { once: true });
+    // Ask Xybor to hide the freshly created Document PiP window immediately;
+    // keep it alive and ready behind the dynamic island until the tab is left.
+    send("video_arm", {});
+    if (islandPendingLeave) {
+      islandPendingLeave = false;
+      if (document.visibilityState === "hidden") setTimeout(islandMaybeLeave, 1350);
+    }
+    return win;
+  };
+
   const islandBuild = (win, video, saved) => {
+    islandCleanup();
     const doc = win.document;
     doc.title = "Xybor Island";
-    const style = doc.createElement("style");
-    style.textContent = `
+    doc.head.innerHTML = `<style>
       :root{color-scheme:dark}
       *{box-sizing:border-box}
       html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050608;font-family:"Segoe UI",system-ui,sans-serif;color:#f4f5f7}
       #xy-island{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(500px 240px at 50% -10%,#1d2b3a 0%,#0b0c11 58%,#050608 100%);border-radius:18px;overflow:hidden}
-      #xy-bar{height:38px;display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;background:rgba(6,7,10,.72);border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto;user-select:none}
+      #xy-bar{height:38px;display:flex;align-items:center;gap:8px;padding:0 8px;background:rgba(6,7,10,.72);border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto;user-select:none}
+      #xy-drag{width:32px;height:26px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(255,255,255,.06);color:#2be4ea;font:700 13px/1 "Segoe UI Symbol","Segoe UI",sans-serif;cursor:grab;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0}
+      #xy-drag:hover{background:rgba(43,228,234,.18);border-color:rgba(43,228,234,.4)}
+      #xy-drag:active{cursor:grabbing;background:rgba(43,228,234,.28)}
       .xy-pill{width:40px;height:18px;border-radius:9px;background:#020304;border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:flex-end;padding-right:6px;flex:0 0 auto}
       .xy-dot{width:6px;height:6px;border-radius:50%;background:#2be4ea;box-shadow:0 0 10px #2be4ea}
       .xy-brand{font-size:12px;font-weight:700;letter-spacing:.2px;color:#f4f5f7;flex:0 0 auto}
@@ -295,12 +361,15 @@
       #xy-seek{flex:1 1 auto;min-width:30px;accent-color:#2be4ea;cursor:pointer}
       #xy-cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#8f96a6;font-size:12px;pointer-events:none;opacity:0;transition:opacity .2s}
       #xy-cover.show{opacity:1}
+      #xy-resize{position:absolute;right:6px;bottom:6px;z-index:5;width:20px;height:20px;border:0;border-radius:6px;background:rgba(5,6,8,.72);color:#2be4ea;font:700 12px/1 "Segoe UI Symbol","Segoe UI",sans-serif;cursor:nwse-resize;display:flex;align-items:center;justify-content:center;padding:0;opacity:.7}
+      #xy-resize:hover{opacity:1;background:rgba(43,228,234,.22)}
       .xy-big{width:48px;height:18px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:#050609;display:flex;align-items:center;justify-content:flex-end;padding-right:6px}
       .xy-big i{display:block;width:6px;height:6px;border-radius:50%;background:#2be4ea;box-shadow:0 0 10px #2be4ea}
-    `;
-    doc.head.appendChild(style);
+    </style>`;
+    doc.body.style.cssText = "";
     doc.body.innerHTML = `<div id="xy-island">
       <div id="xy-bar">
+        <button id="xy-drag" type="button" title="Drag mini-player" aria-label="Drag mini-player">⠿</button>
         <span class="xy-pill"><span class="xy-dot"></span></span>
         <span class="xy-brand">Xybor</span>
         <span id="xy-title"></span>
@@ -316,6 +385,7 @@
           <input id="xy-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek">
           <span id="xy-dur">0:00</span>
         </div>
+        <button id="xy-resize" type="button" title="Resize mini-player" aria-label="Resize mini-player">◢</button>
       </div>
     </div>`;
 
@@ -332,6 +402,8 @@
     const dur = $("xy-dur");
     const cover = $("xy-cover");
     const closeBtn = $("xy-close");
+    const dragBtn = $("xy-drag");
+    const resizeBtn = $("xy-resize");
 
     const on = (target, type, fn) => {
       target.addEventListener(type, fn);
@@ -394,10 +466,21 @@
     });
     on(seek, "change", () => { dragging = false; });
     on(seek, "pointerup", () => { dragging = false; });
+    on(dragBtn, "pointerdown", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      try { dragBtn.setPointerCapture(ev.pointerId); } catch {}
+      send("video_drag", {});
+    });
+    on(resizeBtn, "pointerdown", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      try { resizeBtn.setPointerCapture(ev.pointerId); } catch {}
+      send("video_resize", {});
+    });
     on(closeBtn, "click", (ev) => {
       ev.stopPropagation();
-      islandDismissed = islandVideo;
-      try { if (islandWindow) islandWindow.close(); } catch { islandRestore(); }
+      islandDismiss();
     });
     on(stage, "dblclick", (ev) => {
       ev.preventDefault();
@@ -422,52 +505,16 @@
     if (!video.paused) cover.classList.remove("show"); else cover.classList.add("show");
   };
 
-  const islandNative = async (video) => {
-    try {
-      if (document.pictureInPictureElement === video) {
-        await document.exitPictureInPicture();
-        return true;
-      }
-      if (typeof video.requestPictureInPicture !== "function" || video.disablePictureInPicture) {
-        islandShowPill(video);
-        return false;
-      }
-      await video.requestPictureInPicture();
-      islandDismissed = video;
-      return true;
-    } catch {
+  const islandShow = async (video) => {
+    if (!video || !video.isConnected || islandActive) return false;
+    islandRemovePill();
+    let win = islandWindow;
+    if (!win) win = await islandArm();
+    if (!win) {
       islandShowPill(video);
       return false;
     }
-  };
-
-  const islandOpen = async (video) => {
-    if (!video || !video.isConnected || islandWindow || islandOpening) return false;
-    islandRemovePill();
-    islandDismissed = null;
-    if (!islandDocPiP) return islandNative(video);
-    islandOpening = true;
-    let win = null;
-    try {
-      win = await islandDocPiP.requestWindow({ width: 480, height: 300 });
-    } catch {
-      islandOpening = false;
-      const native = await islandNative(video);
-      if (!native) islandShowPill(video);
-      return native;
-    }
-    if (!win || !win.document || !win.document.body) {
-      islandOpening = false;
-      try { win?.close(); } catch {}
-      const native = await islandNative(video);
-      if (!native) islandShowPill(video);
-      return native;
-    }
-    islandOpening = false;
-    if (!video.isConnected) {
-      try { win.close(); } catch {}
-      return false;
-    }
+    if (!video.isConnected) return false;
     const saved = {
       parent: video.parentNode,
       next: video.nextSibling,
@@ -477,35 +524,79 @@
       wasPlaying: !video.paused && !video.ended,
       title: document.title,
     };
-    islandWindow = win;
+    islandActive = true;
     islandVideo = video;
     islandSaved = saved;
-    win.addEventListener("pagehide", () => {
-      if (islandVideo && !islandDismissed) islandDismissed = islandVideo;
-      islandRestore();
-    }, { once: true });
     try {
       islandBuild(win, video, saved);
       if (saved.wasPlaying) {
         const p = video.play();
         if (p && p.catch) p.catch(() => {});
       }
+      setTimeout(() => {
+        if (islandWindow === win && islandActive) {
+          send("video_open", {
+            outerWidth: win.outerWidth,
+            outerHeight: win.outerHeight,
+            innerWidth: win.innerWidth,
+            innerHeight: win.innerHeight,
+          });
+        }
+      }, 35);
     } catch {
-      try { win.close(); } catch {}
-      islandRestore();
-      const native = await islandNative(video);
-      if (!native) islandShowPill(video);
-      return native;
+      islandRestoreVideo();
+      islandShowPill(video);
+      return false;
     }
     return true;
   };
 
-  // Auto-open when a video starts from a click/play action on streaming sites.
+  const islandMaybeLeave = () => {
+    const left = document.visibilityState === "hidden" || !document.hasFocus();
+    if (!left || islandActive || islandOpening || islandClosedByUser) return;
+    if (Date.now() < islandSuppressUntil) {
+      if (document.visibilityState === "hidden") islandPendingLeave = true;
+      return;
+    }
+    const v = islandPick(true) || islandPick(false);
+    if (!v || v.paused || v.ended) return;
+    islandPendingLeave = false;
+    islandShow(v);
+  };
+
+  const islandMaybeReturn = () => {
+    if (document.visibilityState === "hidden" || !document.hasFocus()) return;
+    islandClosedByUser = false;
+    islandPendingLeave = false;
+    if (islandActive) {
+      islandSuppressUntil = Date.now() + 1200;
+      islandRestoreVideo();
+      islandHideWindow();
+    } else if (islandWindow) {
+      islandHideWindow();
+    }
+  };
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") setTimeout(islandMaybeLeave, 120);
+    else setTimeout(islandMaybeReturn, 80);
+  });
+  window.addEventListener("blur", () => setTimeout(islandMaybeLeave, 160));
+  window.addEventListener("focus", () => setTimeout(islandMaybeReturn, 80));
+
+  // Arm the hidden Document PiP window on the first play gesture. No floating
+  // player appears here: it stays hidden until the user leaves this tab/window.
   let islandPointerPaused = true;
+  const islandTryArm = () => {
+    if (islandWindow || islandOpening || !islandDocPiP) return;
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+    islandArm();
+  };
   document.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || islandOwnUi(e)) return;
     const v = islandPick(false);
     islandPointerPaused = !v || v.paused || v.ended;
+    if (v && !v.paused && !v.ended) islandTryArm();
   }, true);
   document.addEventListener("click", (e) => {
     if (e.button !== 0 || islandOwnUi(e) || !islandPointerPaused) return;
@@ -513,44 +604,44 @@
     setTimeout(() => {
       if (islandWindow || islandOpening) return;
       const v = islandPick(true);
-      if (!v || v.paused || v.ended || v === islandDismissed) return;
+      if (!v || v.paused || v.ended) return;
       const r = v.getBoundingClientRect();
       if (r.width < 160 || r.height < 90) return;
-      if (islandDocPiP && navigator.userActivation && !navigator.userActivation.isActive) {
-        islandShowPill(v);
-        return;
-      }
-      islandOpen(v);
-    }, 360);
+      islandTryArm();
+    }, 300);
   }, true);
   document.addEventListener("play", (e) => {
     const v = e.target;
     if (!(v instanceof HTMLVideoElement)) return;
-    if (v === islandDismissed || islandWindow || islandOpening) return;
+    if (islandWindow || islandOpening) return;
     setTimeout(() => {
-      if (!v.isConnected || v.paused || v.ended || v === islandDismissed || islandWindow || islandOpening) return;
+      if (!v.isConnected || v.paused || v.ended || islandWindow || islandOpening) return;
       const r = v.getBoundingClientRect();
       if (r.width < 160 || r.height < 90) return;
-      if (navigator.userActivation && navigator.userActivation.isActive) islandOpen(v);
-      else islandShowPill(v);
-    }, 220);
+      islandTryArm();
+    }, 160);
   }, true);
-  document.addEventListener("emptied", (e) => {
-    if (e.target === islandDismissed) islandDismissed = null;
+  document.addEventListener("keydown", () => {
+    if (islandWindow || islandOpening) return;
+    const v = islandPick(true);
+    if (v && !v.paused && !v.ended) islandTryArm();
   }, true);
 
   try {
     ext.runtime.onMessage.addListener((msg) => {
       if (!msg || msg.action !== "xybor_toggle_island") return;
-      if (islandWindow) {
-        islandDismissed = islandVideo;
-        try { islandWindow.close(); } catch { islandRestore(); }
+      if (islandActive) {
+        islandSuppressUntil = Date.now() + 3000;
+        islandClosedByUser = true;
+        islandRestoreVideo();
+        islandHideWindow();
         return;
       }
       const v = islandPick(true) || islandPick(false);
       if (v) {
-        islandDismissed = null;
-        islandOpen(v);
+        islandClosedByUser = false;
+        islandSuppressUntil = 0;
+        islandShow(v);
       }
     });
   } catch {}

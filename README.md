@@ -53,10 +53,11 @@ links = [
 ```
 
 ### Streaming video mini-player (`Xybor Passwords & Island` browser extension)
-- Open any HTML5 video on **YouTube, Netflix, Disney+, Prime Video, Twitch, Hulu, Vimeo, or any other streaming site**.
-- Starting playback from a click pops the video into a floating **Xybor Island** mini-player (Chrome/Edge/Brave use Document Picture-in-Picture for the custom island frame; Firefox falls back to native Picture-in-Picture).
-- Drag the mini-player anywhere, resize it from any window edge, pause/seek/mute from its hover controls, or close it with **✕** — closing returns the video to its original page.
-- If the browser blocks automatic PiP, a small **Open Xybor Island** pill appears in the page; you can also click the extension toolbar icon. Closing the island remembers that video until it stops/reloads.
+- Open any HTML5 video on **YouTube, Netflix, Disney+, Prime Video, Twitch, Hulu, Vimeo, or any other streaming site**. Starting playback quietly arms the island without interrupting your video.
+- When you **switch to another tab or window while the video is playing**, the video **flows out of the Xybor Island** into a floating mini-player (Chrome/Edge/Brave use Document Picture-in-Picture; Firefox falls back to native Picture-in-Picture where available).
+- Use the dedicated **⠿ drag button** in the mini-player header to move it anywhere, the **◢ corner grip** to resize it, and hover controls to pause/seek/mute. Close it with **✕** — it restores the video to its page and waits until you leave the tab again.
+- Returning to the streaming tab/window automatically puts the video back and hides the mini-player.
+- If automatic activation is blocked on a site, use the **Open Xybor Island** pill or the extension toolbar icon.
 - Load `%LOCALAPPDATA%\Xybor\Extension\chromium` (or `...\firefox`) as an unpacked extension. After updating, press **Reload** on the extension card in `chrome://extensions` and refresh the streaming tab.
 
 ### Alarms & custom notifications

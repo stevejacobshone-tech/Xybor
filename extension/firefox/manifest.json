@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Xybor Passwords & Island",
-  "version": "1.1.0",
-  "description": "Autofills Xybor passwords and pops streaming videos into the floating Xybor Island mini-player.",
+  "version": "1.3.0",
+  "description": "Shows playing videos in the Xybor Island mini-player when you switch tabs or windows.",
   "browser_specific_settings": {
     "gecko": {
       "id": "xybor-passwords@xybor.local",

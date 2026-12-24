@@ -47,6 +47,7 @@ mod todo;
 mod tools;
 mod ui;
 mod update;
+mod video;
 mod wallpaper;
 mod widgets;
 mod window;
